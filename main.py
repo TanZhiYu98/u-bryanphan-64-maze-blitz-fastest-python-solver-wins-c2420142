@@ -3,9 +3,9 @@ import os
 
 CELL_MARKS = bytes.maketrans(b'.SE#\n', b'\x01\x01\x01\x00\x00')
 BIT_MARKS = bytes.maketrans(b'.SE#\n', b'11100')
-BUDGET_A = 600
-BUDGET_B = 1200
-SMALLER_FRONTIER = True
+BUDGET_A = 300
+BUDGET_B = 4800
+SMALLER_FRONTIER = False
 
 
 def parse(data):
