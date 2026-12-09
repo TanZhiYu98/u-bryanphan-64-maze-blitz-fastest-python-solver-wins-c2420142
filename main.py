@@ -2,6 +2,10 @@ import os
 
 
 CELL_MARKS = bytes.maketrans(b'.SE#\n', b'\x01\x01\x01\x00\x00')
+BIT_MARKS = bytes.maketrans(b'.SE#\n', b'11100')
+BUDGET_A = 600
+BUDGET_B = 1200
+SMALLER_FRONTIER = True
 
 
 def parse(data):
@@ -72,7 +76,38 @@ def solve_cells(grid, stride, start, end):
     return -1
 
 
+def solve_bits(grid, stride, start, end, budget=None):
+    size = len(grid)
+    open_cells = int(grid.translate(BIT_MARKS), 2)
+    if budget is None:
+        # A shortest path never requires more layers than there are cells.
+        budget = size if BUDGET_A is None else 8 + open_cells.bit_count() * BUDGET_A // (size + BUDGET_B)
+
+    active = 1 << (size - 1 - start)
+    opposite = 1 << (size - 1 - end)
+    remaining = open_cells ^ active ^ opposite
+    smaller_frontier = SMALLER_FRONTIER
+    for distance in range(1, budget + 1):
+        if smaller_frontier and active.bit_count() > opposite.bit_count():
+            active, opposite = opposite, active
+        neighbors = (active >> stride) | (active << stride) | (active >> 1) | (active << 1)
+        # Both sides have settled complete layers. The first contact is between frontiers.
+        if neighbors & opposite:
+            return distance
+        active = neighbors & remaining
+        if not active:
+            return -1
+        remaining ^= active
+        if not smaller_frontier:
+            active, opposite = opposite, active
+    return None
+
+
 def solve_maze(grid, stride, start, end):
+    if BUDGET_A != 0:
+        answer = solve_bits(grid, stride, start, end)
+        if answer is not None:
+            return answer
     return solve_cells(grid, stride, start, end)
 
 

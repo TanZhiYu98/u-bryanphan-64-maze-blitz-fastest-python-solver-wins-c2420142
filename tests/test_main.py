@@ -1,9 +1,12 @@
 import os
 from pathlib import Path
+from random import Random
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 import main
+from tools.gen import KINDS, make
 from tools.plain_bfs import plain_bfs
 
 
@@ -60,3 +63,33 @@ class MazeTests(unittest.TestCase):
         expected, = plain_bfs(data)
         self.assertGreater(expected, 1000)
         self.assertEqual(run_case(data.encode()), f'{expected}\n'.encode())
+
+    def test_randomized_oracle(self):
+        rng = Random(12345)
+        for index in range(400):
+            kind = KINDS[index % len(KINDS)]
+            with self.subTest(index=index, kind=kind):
+                text = '1\n' + make(kind, rng.randint(2, 120), rng.randint(2, 120), rng)
+                expected, = plain_bfs(text)
+                maze, = main.parse(text.encode())
+                self.assertEqual(main.solve_cells(*maze), expected)
+                self.assertEqual(main.solve_bits(*maze, budget=10**9), expected)
+                self.assertEqual(main.solve_maze(*maze), expected)
+                self.assertIsNone(main.solve_bits(*maze, budget=0))
+                with patch.object(main, 'BUDGET_A', 0):
+                    self.assertEqual(main.solve_maze(*maze), expected)
+
+    def test_budget_exhaustion(self):
+        maze, = main.parse(b'1\n2 5\nS....\n####E\n')
+        self.assertIsNone(main.solve_bits(*maze, budget=4))
+        self.assertEqual(main.solve_bits(*maze, budget=5), 5)
+
+    def test_no_wrap_bits(self):
+        mazes = main.parse(b'2\n2 3\n..S\nE##\n2 4\nS#.E\n.#..\n')
+        self.assertEqual([main.solve_bits(*maze, budget=100) for maze in mazes], [3, -1])
+
+    def test_deterministic(self):
+        for path in sorted((KIT / 'examples/input').glob('*.in')):
+            with self.subTest(name=path.stem):
+                data = path.read_bytes()
+                self.assertEqual(run_case(data, path.stem), run_case(data, path.stem))
